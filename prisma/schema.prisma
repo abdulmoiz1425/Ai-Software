@@ -1,0 +1,242 @@
+// AI Recruitment & Sales Intelligence — Prisma Schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────
+
+enum UserRole {
+  admin
+  hr_operator
+  sales_operator
+}
+
+enum JobStatus {
+  open
+  closed
+  paused
+}
+
+enum CandidateStatus {
+  new
+  reviewed
+  shortlisted
+  interview_scheduled
+  rejected
+  hired
+}
+
+enum LeadStage {
+  new_lead
+  contacted
+  qualified
+  converted
+}
+
+enum LeadPriority {
+  high
+  medium
+  low
+}
+
+enum EmailStatus {
+  not_sent
+  draft_ready
+  sent
+  opened
+  replied
+}
+
+enum InteractionType {
+  email
+  call
+  meeting
+  note
+}
+
+enum EmailTemplateType {
+  intro
+  followup
+  proposal
+  meeting
+  thankyou
+}
+
+enum NotificationType {
+  cv_scored
+  lead_stage_changed
+  email_sent
+  team_action
+  system_warning
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+  VIEW
+}
+
+enum AuditModule {
+  Candidates
+  Leads
+  Jobs
+  Email
+  Settings
+  System
+  Analytics
+  Auth
+}
+
+// ─── Models ───────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         UserRole   @default(hr_operator)
+  avatar       String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  auditEntries AuditEntry[]
+
+  @@map("users")
+}
+
+model Job {
+  id             String      @id @default(cuid())
+  title          String
+  department     String
+  description    String
+  requiredSkills String[]
+  status         JobStatus   @default(open)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  candidates     Candidate[]
+
+  @@map("jobs")
+}
+
+model Candidate {
+  id             String          @id @default(cuid())
+  name           String
+  email          String
+  phone          String
+  skills         String[]
+  experience     String
+  education      String
+  aiScore        Int             @default(0)
+  aiSummary      String          @default("")
+  strengths      String[]
+  weaknesses     String[]
+  status         CandidateStatus @default(new)
+  jobId          String
+  job            Job             @relation(fields: [jobId], references: [id])
+  cvFileUrl      String?
+  uploadedAt     DateTime        @default(now())
+  interviewNotes String?
+  starRating     Int?
+  updatedAt      DateTime        @updatedAt
+
+  @@map("candidates")
+}
+
+model Lead {
+  id              String       @id @default(cuid())
+  companyName     String
+  contactPerson   String
+  industry        String
+  aiScore         Int          @default(0)
+  urgencyScore    Int          @default(0)
+  budgetPotential String
+  industryFit     Int          @default(0)
+  priority        LeadPriority @default(medium)
+  stage           LeadStage    @default(new_lead)
+  lastActivity    DateTime     @default(now())
+  assignedRep     String
+  emailStatus     EmailStatus  @default(not_sent)
+  nextAction      String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  interactions    Interaction[]
+  emailHistory    EmailHistory[]
+
+  @@map("leads")
+}
+
+model Interaction {
+  id          String          @id @default(cuid())
+  leadId      String
+  lead        Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type        InteractionType
+  description String
+  timestamp   DateTime        @default(now())
+
+  @@map("interactions")
+}
+
+model EmailTemplate {
+  id      String            @id @default(cuid())
+  name    String
+  subject String
+  body    String
+  type    EmailTemplateType
+
+  @@map("email_templates")
+}
+
+model EmailHistory {
+  id            String      @id @default(cuid())
+  leadId        String
+  lead          Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  companyName   String
+  contactPerson String
+  subject       String
+  body          String      @default("")
+  status        EmailStatus @default(sent)
+  sentByUserId  String?
+  sentAt        DateTime    @default(now())
+
+  @@map("email_history")
+}
+
+model Notification {
+  id         String           @id @default(cuid())
+  type       NotificationType
+  title      String
+  message    String
+  isRead     Boolean          @default(false)
+  targetRole String
+  createdAt  DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+model AuditEntry {
+  id        String      @id @default(cuid())
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id])
+  userName  String
+  userRole  UserRole
+  action    AuditAction
+  module    AuditModule
+  target    String
+  details   String
+  ip        String
+  createdAt DateTime    @default(now())
+
+  @@map("audit_entries")
+}
